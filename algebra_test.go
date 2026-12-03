@@ -1,0 +1,185 @@
+package sets_test
+
+import (
+	"testing"
+
+	"github.com/dowhaus/go-sets"
+)
+
+func TestRelations(t *testing.T) {
+	empty := sets.New[int]()
+	a := sets.Of(1, 2)
+	b := sets.Of(1, 2, 3)
+	c := sets.Of(4, 5)
+	d := sets.Of(2, 3)
+	var nilSet *sets.Set[int]
+
+	// Subset / Superset
+	if !empty.IsSubset(a) || !nilSet.IsSubset(a) || !empty.IsSubset(empty) {
+		t.Fatalf("empty/nil set should be subset of any set")
+	}
+	if !a.IsSubset(a) || !a.IsSubset(b) || b.IsSubset(a) || a.IsSubset(d) {
+		t.Fatalf("unexpected IsSubset results")
+	}
+	if !b.IsSuperset(a) || a.IsSuperset(b) || !b.IsSuperset(nilSet) {
+		t.Fatalf("unexpected IsSuperset results")
+	}
+
+	// Proper Subset / Superset
+	if !a.IsProperSubset(b) || a.IsProperSubset(a) || b.IsProperSubset(a) {
+		t.Fatalf("unexpected IsProperSubset results")
+	}
+	if !b.IsProperSuperset(a) || a.IsProperSuperset(a) || a.IsProperSuperset(b) {
+		t.Fatalf("unexpected IsProperSuperset results")
+	}
+
+	// Disjoint
+	if !a.IsDisjoint(c) || !c.IsDisjoint(a) || !a.IsDisjoint(empty) || !empty.IsDisjoint(a) || !a.IsDisjoint(nilSet) {
+		t.Fatalf("expected disjoint sets")
+	}
+	if a.IsDisjoint(b) || b.IsDisjoint(a) || a.IsDisjoint(a) {
+		t.Fatalf("expected overlapping sets not to be disjoint")
+	}
+}
+
+func TestPureAlgebra(t *testing.T) {
+	a := sets.Of(1, 2, 3)
+	b := sets.Of(2, 3, 4)
+	c := sets.Of(3, 4, 5)
+	empty := sets.New[int]()
+	var nilSet *sets.Set[int]
+
+	// Union
+	if got := a.Union(b, c, nilSet); !got.Equal(sets.Of(1, 2, 3, 4, 5)) {
+		t.Fatalf("Union = %v", got)
+	}
+	if got := nilSet.Union(a); !got.Equal(a) {
+		t.Fatalf("nil.Union(a) = %v", got)
+	}
+
+	// Intersection
+	if got := a.Intersection(); !got.Equal(a) {
+		t.Fatalf("a.Intersection() = %v", got)
+	}
+	if got := a.Intersection(b, c); !got.Equal(sets.Of(3)) {
+		t.Fatalf("a.Intersection(b, c) = %v", got)
+	}
+	if got := sets.Of(1, 2, 3, 4, 5).Intersection(sets.Of(2, 4), sets.Of(2, 3, 4)); !got.Equal(sets.Of(2, 4)) {
+		t.Fatalf("Intersection with smaller other = %v", got)
+	}
+	if got := sets.Of(1, 2, 3, 4, 5).Intersection(sets.Of(2, 9), sets.Of(2, 3, 4)); !got.Equal(sets.Of(2)) {
+		t.Fatalf("Intersection filtering non-member of s = %v", got)
+	}
+	if got := a.Intersection(empty); !got.IsEmpty() {
+		t.Fatalf("Intersection with empty = %v", got)
+	}
+	if got := empty.Intersection(a); !got.IsEmpty() {
+		t.Fatalf("empty.Intersection(a) = %v", got)
+	}
+	if got := a.Intersection(nilSet); !got.IsEmpty() {
+		t.Fatalf("Intersection with nil = %v", got)
+	}
+
+	// Difference
+	if got := a.Difference(); !got.Equal(a) {
+		t.Fatalf("a.Difference() = %v", got)
+	}
+	if got := a.Difference(b); !got.Equal(sets.Of(1)) {
+		t.Fatalf("a.Difference(b) = %v", got)
+	}
+	if got := a.Difference(sets.Of(2), sets.Of(3)); !got.Equal(sets.Of(1)) {
+		t.Fatalf("a.Difference(multi) = %v", got)
+	}
+	if got := a.Difference(a); !got.IsEmpty() {
+		t.Fatalf("a.Difference(a) = %v", got)
+	}
+	if got := empty.Difference(a); !got.IsEmpty() {
+		t.Fatalf("empty.Difference(a) = %v", got)
+	}
+
+	// SymmetricDifference
+	if got := a.SymmetricDifference(b); !got.Equal(sets.Of(1, 4)) {
+		t.Fatalf("a.SymmetricDifference(b) = %v", got)
+	}
+	if got := a.SymmetricDifference(a); !got.IsEmpty() {
+		t.Fatalf("a.SymmetricDifference(a) = %v", got)
+	}
+	if got := empty.SymmetricDifference(b); !got.Equal(b) {
+		t.Fatalf("empty.SymmetricDifference(b) = %v", got)
+	}
+	if got := a.SymmetricDifference(nilSet); !got.Equal(a) {
+		t.Fatalf("a.SymmetricDifference(nil) = %v", got)
+	}
+
+	// Ensure original sets were never mutated.
+	if !a.Equal(sets.Of(1, 2, 3)) || !b.Equal(sets.Of(2, 3, 4)) || !c.Equal(sets.Of(3, 4, 5)) {
+		t.Fatalf("pure algebra mutated input sets")
+	}
+}
+
+func TestInPlaceAlgebra(t *testing.T) {
+	t.Run("UnionInPlace", func(t *testing.T) {
+		var s sets.Set[int]
+		s.UnionInPlace(nil, &s, sets.New[int](), sets.Of(1, 2), sets.Of(2, 3))
+		if !s.Equal(sets.Of(1, 2, 3)) {
+			t.Fatalf("UnionInPlace = %v", &s)
+		}
+	})
+
+	t.Run("IntersectInPlace", func(t *testing.T) {
+		s := sets.Of(1, 2, 3, 4)
+		s.IntersectInPlace()
+		if !s.Equal(sets.Of(1, 2, 3, 4)) {
+			t.Fatalf("IntersectInPlace() changed set: %v", s)
+		}
+		s.IntersectInPlace(s, sets.Of(2, 3, 5), sets.Of(3, 4, 5))
+		if !s.Equal(sets.Of(3)) {
+			t.Fatalf("IntersectInPlace = %v, want Set{3}", s)
+		}
+		s.IntersectInPlace(sets.New[int]())
+		if !s.IsEmpty() {
+			t.Fatalf("IntersectInPlace with empty should clear set, got %v", s)
+		}
+		var nilSet *sets.Set[int]
+		nilSet.IntersectInPlace(sets.Of(1))
+	})
+
+	t.Run("DifferenceInPlace", func(t *testing.T) {
+		s := sets.Of(1, 2, 3, 4, 5)
+		// Smaller other
+		s.DifferenceInPlace(sets.New[int](), sets.Of(2, 4))
+		if !s.Equal(sets.Of(1, 3, 5)) {
+			t.Fatalf("DifferenceInPlace(smaller) = %v", s)
+		}
+		// Larger other
+		s.DifferenceInPlace(sets.Of(3, 10, 11, 12, 13))
+		if !s.Equal(sets.Of(1, 5)) {
+			t.Fatalf("DifferenceInPlace(larger) = %v", s)
+		}
+		// Self-aliasing
+		s.DifferenceInPlace(s)
+		if !s.IsEmpty() {
+			t.Fatalf("DifferenceInPlace(self) should clear set, got %v", s)
+		}
+		var nilSet *sets.Set[int]
+		nilSet.DifferenceInPlace(sets.Of(1))
+	})
+
+	t.Run("SymmetricDifferenceInPlace", func(t *testing.T) {
+		var s sets.Set[int]
+		s.SymmetricDifferenceInPlace(sets.New[int]())
+		if !s.IsEmpty() {
+			t.Fatalf("expected empty after SymmetricDifferenceInPlace(empty)")
+		}
+		s.SymmetricDifferenceInPlace(sets.Of(1, 2))
+		s.SymmetricDifferenceInPlace(sets.Of(2, 3))
+		if !s.Equal(sets.Of(1, 3)) {
+			t.Fatalf("SymmetricDifferenceInPlace = %v, want Set{1, 3}", &s)
+		}
+		// Self-aliasing
+		s.SymmetricDifferenceInPlace(&s)
+		if !s.IsEmpty() {
+			t.Fatalf("SymmetricDifferenceInPlace(self) should clear set, got %v", &s)
+		}
+	})
+}
