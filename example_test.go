@@ -88,8 +88,7 @@ func BenchmarkUnion(b *testing.B) {
 		a.Add(i)
 		c.Add(i + 500)
 	}
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		_ = a.Union(c)
 	}
 }
@@ -101,8 +100,7 @@ func BenchmarkIntersection(b *testing.B) {
 		a.Add(i)
 		c.Add(i + 500)
 	}
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		_ = a.Intersection(c)
 	}
 }
@@ -112,8 +110,7 @@ func BenchmarkMap(b *testing.B) {
 	for i := range 1000 {
 		s.Add(i)
 	}
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		_ = s.Map(func(n int) int { return n * 2 })
 	}
 }

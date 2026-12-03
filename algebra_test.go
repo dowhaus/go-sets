@@ -126,22 +126,22 @@ func TestInPlaceAlgebra(t *testing.T) {
 		}
 	})
 
-	t.Run("IntersectInPlace", func(t *testing.T) {
+	t.Run("IntersectionInPlace", func(t *testing.T) {
 		s := sets.Of(1, 2, 3, 4)
-		s.IntersectInPlace()
+		s.IntersectionInPlace()
 		if !s.Equal(sets.Of(1, 2, 3, 4)) {
-			t.Fatalf("IntersectInPlace() changed set: %v", s)
+			t.Fatalf("IntersectionInPlace() changed set: %v", s)
 		}
-		s.IntersectInPlace(s, sets.Of(2, 3, 5), sets.Of(3, 4, 5))
+		s.IntersectionInPlace(s, sets.Of(2, 3, 5), sets.Of(3, 4, 5))
 		if !s.Equal(sets.Of(3)) {
-			t.Fatalf("IntersectInPlace = %v, want Set{3}", s)
+			t.Fatalf("IntersectionInPlace = %v, want Set{3}", s)
 		}
-		s.IntersectInPlace(sets.New[int]())
+		s.IntersectionInPlace(sets.New[int]())
 		if !s.IsEmpty() {
-			t.Fatalf("IntersectInPlace with empty should clear set, got %v", s)
+			t.Fatalf("IntersectionInPlace with empty should clear set, got %v", s)
 		}
 		var nilSet *sets.Set[int]
-		nilSet.IntersectInPlace(sets.Of(1))
+		nilSet.IntersectionInPlace(sets.Of(1))
 	})
 
 	t.Run("DifferenceInPlace", func(t *testing.T) {
@@ -160,6 +160,12 @@ func TestInPlaceAlgebra(t *testing.T) {
 		s.DifferenceInPlace(s)
 		if !s.IsEmpty() {
 			t.Fatalf("DifferenceInPlace(self) should clear set, got %v", s)
+		}
+		// Early exit once drained mid-loop
+		drained := sets.Of(1, 2)
+		drained.DifferenceInPlace(sets.Of(1, 2), sets.Of(3, 4))
+		if !drained.IsEmpty() {
+			t.Fatalf("DifferenceInPlace(drained) should be empty, got %v", drained)
 		}
 		var nilSet *sets.Set[int]
 		nilSet.DifferenceInPlace(sets.Of(1))

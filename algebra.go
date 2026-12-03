@@ -195,8 +195,8 @@ func (s *Set[T]) UnionInPlace(others ...*Set[T]) {
 	}
 }
 
-// IntersectInPlace retains only elements in s that are also present in every set in others.
-func (s *Set[T]) IntersectInPlace(others ...*Set[T]) {
+// IntersectionInPlace retains only elements in s that are also present in every set in others.
+func (s *Set[T]) IntersectionInPlace(others ...*Set[T]) {
 	if s == nil || len(s.items) == 0 || len(others) == 0 {
 		return
 	}
@@ -242,6 +242,9 @@ func (s *Set[T]) DifferenceInPlace(others ...*Set[T]) {
 					delete(s.items, elem)
 				}
 			}
+		}
+		if len(s.items) == 0 {
+			return
 		}
 	}
 }

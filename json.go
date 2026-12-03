@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 )
 
-// MarshalJSON encodes s as a JSON array. An empty set encodes as [].
-func (s *Set[T]) MarshalJSON() ([]byte, error) {
+// MarshalJSON encodes s as a JSON array in arbitrary order.
+// An empty non-nil set encodes as []; a nil *Set encodes as null via encoding/json.
+func (s Set[T]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(s.Slice())
 }
 

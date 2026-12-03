@@ -12,7 +12,8 @@ import (
 //
 // Construct sets with [New], [Of], or [FromSeq]. A zero-value Set (non-nil
 // pointer to Set[T]) is also ready for use. Read-only methods treat a nil *Set
-// as an empty set.
+// as an empty set; mutating methods that insert elements panic on a nil *Set,
+// matching Go's nil-map semantics.
 //
 // Set is not safe for concurrent use without external synchronization.
 type Set[T comparable] struct {
