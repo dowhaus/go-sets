@@ -97,7 +97,7 @@ s4.Add(1, 2)
 | `Intersection(others ...*Set[T]) *Set[T]` | Elements in `s` and all `others` (returns new set). |
 | `Difference(others ...*Set[T]) *Set[T]` | Elements in `s` not in any of `others` (returns new set). |
 | `SymmetricDifference(other *Set[T]) *Set[T]` | Elements in either `s` or `other`, not both (returns new set). |
-| `UnionInPlace` / `IntersectInPlace` / `DifferenceInPlace` / `SymmetricDifferenceInPlace` | Mutating equivalents (safe even when self-aliased, e.g. `s.DifferenceInPlace(s)`). |
+| `UnionInPlace` / `IntersectionInPlace` / `DifferenceInPlace` / `SymmetricDifferenceInPlace` | Mutating equivalents (safe even when self-aliased, e.g. `s.DifferenceInPlace(s)`). |
 
 ### Iterators & Predicates
 
@@ -148,9 +148,9 @@ maxVal, ok := sets.Max(s)
 
 ### JSON Serialization
 
-`*Set[T]` implements `json.Marshaler` and `json.Unmarshaler`:
+`Set[T]` implements `json.Marshaler` and `*Set[T]` implements `json.Unmarshaler`:
 
-- Marshals as a JSON array (`[]` for empty sets).
+- Marshals as a JSON array in arbitrary order (`[]` for empty non-nil sets; `null` for a `nil *Set[T]`).
 - Unmarshals JSON arrays with automatic deduplication, replacing existing contents.
 - Unmarshaling JSON `null` clears the set.
 
@@ -165,3 +165,7 @@ go test -race -cover ./...
 go vet ./...
 go test -bench=. -benchmem -run=^$ ./...
 ```
+
+## License
+
+Licensed under the [BSD 2-Clause License](LICENSE).

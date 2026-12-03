@@ -329,4 +329,44 @@ func TestJSON(t *testing.T) {
 			t.Fatalf("struct tags = %v, want %v", out.Tags, in.Tags)
 		}
 	})
+
+	t.Run("nil set marshals as null", func(t *testing.T) {
+		var nilSet *sets.Set[int]
+		data, err := json.Marshal(nilSet)
+		if err != nil {
+			t.Fatalf("Marshal nil failed: %v", err)
+		}
+		if string(data) != "null" {
+			t.Fatalf("nil Marshal = %s, want null", data)
+		}
+	})
+
+	t.Run("value Set struct field round trip", func(t *testing.T) {
+		type payload struct {
+			Tags sets.Set[string] `json:"tags"`
+		}
+		// Zero-value struct marshaled by value encodes empty set as [].
+		emptyRaw, err := json.Marshal(payload{})
+		if err != nil {
+			t.Fatalf("Marshal empty value struct failed: %v", err)
+		}
+		if string(emptyRaw) != `{"tags":[]}` {
+			t.Fatalf("empty value struct Marshal = %s, want {\"tags\":[]}", emptyRaw)
+		}
+
+		// Populated struct marshaled by value preserves elements.
+		var in payload
+		in.Tags.Add("v1", "beta")
+		raw, err := json.Marshal(in)
+		if err != nil {
+			t.Fatalf("Marshal value struct failed: %v", err)
+		}
+		var out payload
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatalf("Unmarshal value struct failed: %v", err)
+		}
+		if !out.Tags.Equal(&in.Tags) {
+			t.Fatalf("value struct tags = %v, want %v", &out.Tags, &in.Tags)
+		}
+	})
 }
