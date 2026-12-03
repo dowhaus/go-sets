@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/dowhaus/go-sets"
+	"github.com/dowhaus/sets"
 )
 
 func TestConstructors(t *testing.T) {

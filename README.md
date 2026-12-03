@@ -1,4 +1,4 @@
-# go-sets
+# sets
 
 A generic, zero-dependency, mutable set library for **Go 1.27+** built around Go's new generic methods and standard `iter.Seq` iterators.
 
@@ -16,7 +16,7 @@ A generic, zero-dependency, mutable set library for **Go 1.27+** built around Go
 Requires **Go 1.27+**.
 
 ```bash
-go get github.com/dowhaus/go-sets
+go get github.com/dowhaus/sets
 ```
 
 ## Quick Start
@@ -28,7 +28,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/dowhaus/go-sets"
+	"github.com/dowhaus/sets"
 )
 
 func main() {

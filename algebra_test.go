@@ -3,7 +3,7 @@ package sets_test
 import (
 	"testing"
 
-	"github.com/dowhaus/go-sets"
+	"github.com/dowhaus/sets"
 )
 
 func TestRelations(t *testing.T) {
