@@ -12,33 +12,31 @@ func TestRelations(t *testing.T) {
 	b := sets.Of(1, 2, 3)
 	c := sets.Of(4, 5)
 	d := sets.Of(2, 3)
-	var nilSet *sets.Set[int]
+	var zero sets.Set[int]
 
 	// Subset / Superset
-	if !empty.IsSubset(a) || !nilSet.IsSubset(a) || !empty.IsSubset(empty) {
-		t.Fatalf("empty/nil set should be subset of any set")
+	if !empty.IsSubset(a) || !zero.IsSubset(a) || !empty.IsSubset(empty) {
+		t.Fatalf("empty/zero set should be subset of any set")
 	}
 	if !a.IsSubset(a) || !a.IsSubset(b) || b.IsSubset(a) || a.IsSubset(d) {
 		t.Fatalf("unexpected IsSubset results")
 	}
-	if !b.IsSuperset(a) || a.IsSuperset(b) || !b.IsSuperset(nilSet) {
+	if !b.IsSuperset(a) || a.IsSuperset(b) || !b.IsSuperset(zero) {
 		t.Fatalf("unexpected IsSuperset results")
 	}
 
-	// Proper Subset / Superset
-	if !a.IsProperSubset(b) || a.IsProperSubset(a) || b.IsProperSubset(a) {
-		t.Fatalf("unexpected IsProperSubset results")
-	}
-	if !b.IsProperSuperset(a) || a.IsProperSuperset(a) || a.IsProperSuperset(b) {
-		t.Fatalf("unexpected IsProperSuperset results")
-	}
-
-	// Disjoint
-	if !a.IsDisjoint(c) || !c.IsDisjoint(a) || !a.IsDisjoint(empty) || !empty.IsDisjoint(a) || !a.IsDisjoint(nilSet) {
+	// Intersects / IsDisjoint
+	if !a.IsDisjoint(c) || !c.IsDisjoint(a) || !a.IsDisjoint(empty) || !empty.IsDisjoint(a) || !a.IsDisjoint(zero) {
 		t.Fatalf("expected disjoint sets")
+	}
+	if a.Intersects(c) || c.Intersects(a) || a.Intersects(empty) || empty.Intersects(a) || a.Intersects(zero) {
+		t.Fatalf("expected Intersects to be false for disjoint/empty sets")
 	}
 	if a.IsDisjoint(b) || b.IsDisjoint(a) || a.IsDisjoint(a) {
 		t.Fatalf("expected overlapping sets not to be disjoint")
+	}
+	if !a.Intersects(b) || !b.Intersects(a) || !a.Intersects(a) {
+		t.Fatalf("expected Intersects to be true for overlapping sets")
 	}
 }
 
@@ -47,14 +45,14 @@ func TestPureAlgebra(t *testing.T) {
 	b := sets.Of(2, 3, 4)
 	c := sets.Of(3, 4, 5)
 	empty := sets.New[int]()
-	var nilSet *sets.Set[int]
+	var zero sets.Set[int]
 
 	// Union
-	if got := a.Union(b, c, nilSet); !got.Equal(sets.Of(1, 2, 3, 4, 5)) {
+	if got := a.Union(b, c, zero); !got.Equal(sets.Of(1, 2, 3, 4, 5)) {
 		t.Fatalf("Union = %v", got)
 	}
-	if got := nilSet.Union(a); !got.Equal(a) {
-		t.Fatalf("nil.Union(a) = %v", got)
+	if got := zero.Union(a); !got.Equal(a) {
+		t.Fatalf("zero.Union(a) = %v", got)
 	}
 
 	// Intersection
@@ -76,8 +74,8 @@ func TestPureAlgebra(t *testing.T) {
 	if got := empty.Intersection(a); !got.IsEmpty() {
 		t.Fatalf("empty.Intersection(a) = %v", got)
 	}
-	if got := a.Intersection(nilSet); !got.IsEmpty() {
-		t.Fatalf("Intersection with nil = %v", got)
+	if got := a.Intersection(zero); !got.IsEmpty() {
+		t.Fatalf("Intersection with zero = %v", got)
 	}
 
 	// Difference
@@ -107,8 +105,8 @@ func TestPureAlgebra(t *testing.T) {
 	if got := empty.SymmetricDifference(b); !got.Equal(b) {
 		t.Fatalf("empty.SymmetricDifference(b) = %v", got)
 	}
-	if got := a.SymmetricDifference(nilSet); !got.Equal(a) {
-		t.Fatalf("a.SymmetricDifference(nil) = %v", got)
+	if got := a.SymmetricDifference(zero); !got.Equal(a) {
+		t.Fatalf("a.SymmetricDifference(zero) = %v", got)
 	}
 
 	// Ensure original sets were never mutated.
@@ -120,9 +118,10 @@ func TestPureAlgebra(t *testing.T) {
 func TestInPlaceAlgebra(t *testing.T) {
 	t.Run("UnionInPlace", func(t *testing.T) {
 		var s sets.Set[int]
-		s.UnionInPlace(nil, &s, sets.New[int](), sets.Of(1, 2), sets.Of(2, 3))
+		s.UnionInPlace(sets.New[int](), sets.Of(1, 2), sets.Of(2, 3))
+		s.UnionInPlace(s)
 		if !s.Equal(sets.Of(1, 2, 3)) {
-			t.Fatalf("UnionInPlace = %v", &s)
+			t.Fatalf("UnionInPlace = %v", s)
 		}
 	})
 
@@ -140,8 +139,8 @@ func TestInPlaceAlgebra(t *testing.T) {
 		if !s.IsEmpty() {
 			t.Fatalf("IntersectionInPlace with empty should clear set, got %v", s)
 		}
-		var nilSet *sets.Set[int]
-		nilSet.IntersectionInPlace(sets.Of(1))
+		var nilPtr *sets.Set[int]
+		nilPtr.IntersectionInPlace(sets.Of(1))
 	})
 
 	t.Run("DifferenceInPlace", func(t *testing.T) {
@@ -167,8 +166,8 @@ func TestInPlaceAlgebra(t *testing.T) {
 		if !drained.IsEmpty() {
 			t.Fatalf("DifferenceInPlace(drained) should be empty, got %v", drained)
 		}
-		var nilSet *sets.Set[int]
-		nilSet.DifferenceInPlace(sets.Of(1))
+		var nilPtr *sets.Set[int]
+		nilPtr.DifferenceInPlace(sets.Of(1))
 	})
 
 	t.Run("SymmetricDifferenceInPlace", func(t *testing.T) {
@@ -180,12 +179,12 @@ func TestInPlaceAlgebra(t *testing.T) {
 		s.SymmetricDifferenceInPlace(sets.Of(1, 2))
 		s.SymmetricDifferenceInPlace(sets.Of(2, 3))
 		if !s.Equal(sets.Of(1, 3)) {
-			t.Fatalf("SymmetricDifferenceInPlace = %v, want Set{1, 3}", &s)
+			t.Fatalf("SymmetricDifferenceInPlace = %v, want Set{1, 3}", s)
 		}
 		// Self-aliasing
-		s.SymmetricDifferenceInPlace(&s)
+		s.SymmetricDifferenceInPlace(s)
 		if !s.IsEmpty() {
-			t.Fatalf("SymmetricDifferenceInPlace(self) should clear set, got %v", &s)
+			t.Fatalf("SymmetricDifferenceInPlace(self) should clear set, got %v", s)
 		}
 	})
 }

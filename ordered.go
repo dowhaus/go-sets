@@ -1,22 +1,12 @@
 package sets
 
-import (
-	"cmp"
-	"slices"
-)
-
-// Sorted returns a new slice of s's elements in ascending order.
-func Sorted[T cmp.Ordered](s *Set[T]) []T {
-	out := s.Slice()
-	slices.Sort(out)
-	return out
-}
+import "cmp"
 
 // Min returns the smallest element in s.
 // The boolean result is false if s is empty.
-func Min[T cmp.Ordered](s *Set[T]) (T, bool) {
+func Min[T cmp.Ordered](s Set[T]) (T, bool) {
 	var minVal T
-	if s.IsEmpty() {
+	if len(s.items) == 0 {
 		return minVal, false
 	}
 	first := true
@@ -31,9 +21,9 @@ func Min[T cmp.Ordered](s *Set[T]) (T, bool) {
 
 // Max returns the largest element in s.
 // The boolean result is false if s is empty.
-func Max[T cmp.Ordered](s *Set[T]) (T, bool) {
+func Max[T cmp.Ordered](s Set[T]) (T, bool) {
 	var maxVal T
-	if s.IsEmpty() {
+	if len(s.items) == 0 {
 		return maxVal, false
 	}
 	first := true

@@ -1,7 +1,6 @@
 package sets_test
 
 import (
-	"cmp"
 	"encoding/json"
 	"iter"
 	"slices"
@@ -14,14 +13,11 @@ import (
 
 func TestIteratorsAndPredicates(t *testing.T) {
 	s := sets.Of(1, 2, 3, 4, 5)
-	var nilSet *sets.Set[int]
+	var zero sets.Set[int]
+	var nilPtr *sets.Set[int]
 
 	// All (full iteration)
-	collected := make([]int, 0, s.Len())
-	for v := range s.All() {
-		collected = append(collected, v)
-	}
-	slices.Sort(collected)
+	collected := slices.Sorted(s.All())
 	if !slices.Equal(collected, []int{1, 2, 3, 4, 5}) {
 		t.Fatalf("All() = %v", collected)
 	}
@@ -38,9 +34,9 @@ func TestIteratorsAndPredicates(t *testing.T) {
 		t.Fatalf("early break count = %d, want 2", count)
 	}
 
-	// All on nil
-	for range nilSet.All() {
-		t.Fatalf("nilSet.All() should yield nothing")
+	// All on zero value
+	for range zero.All() {
+		t.Fatalf("zero.All() should yield nothing")
 	}
 
 	// AddSeq & RemoveSeq
@@ -57,44 +53,35 @@ func TestIteratorsAndPredicates(t *testing.T) {
 	if removed := z.RemoveSeq(slices.Values([]int{2, 99})); removed != 1 {
 		t.Fatalf("RemoveSeq = %d, want 1", removed)
 	}
-	if removed := nilSet.RemoveSeq(slices.Values([]int{1})); removed != 0 {
-		t.Fatalf("nilSet.RemoveSeq = %d, want 0", removed)
+	if removed := nilPtr.RemoveSeq(slices.Values([]int{1})); removed != 0 {
+		t.Fatalf("nilPtr.RemoveSeq = %d, want 0", removed)
 	}
 	if !z.Equal(sets.Of(1, 3)) {
-		t.Fatalf("z = %v, want Set{1, 3}", &z)
+		t.Fatalf("z = %v, want Set{1, 3}", z)
 	}
-
-	// Each
-	sum := 0
-	s.Each(func(v int) { sum += v })
-	if sum != 15 {
-		t.Fatalf("Each sum = %d, want 15", sum)
-	}
-	s.Each(nil)
-	nilSet.Each(func(int) { t.Fatalf("should not run on nil") })
 
 	// Filter
 	evens := s.Filter(func(v int) bool { return v%2 == 0 })
 	if !evens.Equal(sets.Of(2, 4)) {
 		t.Fatalf("Filter evens = %v", evens)
 	}
-	if !s.Filter(nil).IsEmpty() || !nilSet.Filter(func(int) bool { return true }).IsEmpty() {
-		t.Fatalf("Filter with nil pred or nil receiver should be empty")
+	if !s.Filter(nil).IsEmpty() || !zero.Filter(func(int) bool { return true }).IsEmpty() {
+		t.Fatalf("Filter with nil pred or zero receiver should be empty")
 	}
 
-	// RemoveFunc
+	// DeleteFunc
 	mut := s.Clone()
-	if removed := mut.RemoveFunc(nil); removed != 0 {
-		t.Fatalf("RemoveFunc(nil) = %d", removed)
+	if removed := mut.DeleteFunc(nil); removed != 0 {
+		t.Fatalf("DeleteFunc(nil) = %d", removed)
 	}
-	if removed := mut.RemoveFunc(func(v int) bool { return v > 3 }); removed != 2 {
-		t.Fatalf("RemoveFunc(>3) = %d, want 2", removed)
+	if removed := mut.DeleteFunc(func(v int) bool { return v > 3 }); removed != 2 {
+		t.Fatalf("DeleteFunc(>3) = %d, want 2", removed)
 	}
 	if !mut.Equal(sets.Of(1, 2, 3)) {
-		t.Fatalf("after RemoveFunc = %v", mut)
+		t.Fatalf("after DeleteFunc = %v", mut)
 	}
-	if nilSet.RemoveFunc(func(int) bool { return true }) != 0 {
-		t.Fatalf("nilSet.RemoveFunc should return 0")
+	if nilPtr.DeleteFunc(func(int) bool { return true }) != 0 {
+		t.Fatalf("nilPtr.DeleteFunc should return 0")
 	}
 
 	// Partition
@@ -102,49 +89,28 @@ func TestIteratorsAndPredicates(t *testing.T) {
 	if !matched.Equal(sets.Of(2, 4)) || !unmatched.Equal(sets.Of(1, 3, 5)) {
 		t.Fatalf("Partition = (%v, %v)", matched, unmatched)
 	}
-	mNil, uNil := nilSet.Partition(func(int) bool { return true })
-	if !mNil.IsEmpty() || !uNil.IsEmpty() {
-		t.Fatalf("nilSet.Partition should return two empty sets")
+	mZero, uZero := zero.Partition(func(int) bool { return true })
+	if !mZero.IsEmpty() || !uZero.IsEmpty() {
+		t.Fatalf("zero.Partition should return two empty sets")
 	}
 
-	// Any, Every, Find
-	if !s.Any(func(v int) bool { return v == 3 }) || s.Any(func(v int) bool { return v == 99 }) || s.Any(nil) {
-		t.Fatalf("Any mismatch")
-	}
-	if !s.Every(func(v int) bool { return v > 0 }) || s.Every(func(v int) bool { return v < 5 }) || s.Every(nil) {
-		t.Fatalf("Every mismatch")
-	}
-	if !nilSet.Every(func(int) bool { return false }) {
-		t.Fatalf("Every on empty/nil set should be vacuously true")
-	}
-	if v, ok := s.Find(func(v int) bool { return v == 4 }); !ok || v != 4 {
-		t.Fatalf("Find(==4) = (%d, %v)", v, ok)
-	}
-	if _, ok := s.Find(func(v int) bool { return v > 10 }); ok {
-		t.Fatalf("Find(>10) should be false")
-	}
-	if _, ok := s.Find(nil); ok {
-		t.Fatalf("Find(nil) should be false")
-	}
-
-	// SortedFunc
-	desc := s.SortedFunc(func(a, b int) int { return cmp.Compare(b, a) })
-	if !slices.Equal(desc, []int{5, 4, 3, 2, 1}) {
-		t.Fatalf("SortedFunc desc = %v", desc)
+	// ContainsFunc
+	if !s.ContainsFunc(func(v int) bool { return v == 3 }) || s.ContainsFunc(func(v int) bool { return v == 99 }) || s.ContainsFunc(nil) || zero.ContainsFunc(func(int) bool { return true }) {
+		t.Fatalf("ContainsFunc mismatch")
 	}
 }
 
 func TestGenericMethods(t *testing.T) {
 	nums := sets.Of(1, 2, 3, 4)
-	var nilSet *sets.Set[int]
+	var zero sets.Set[int]
 
-	// Map (Go 1.27 generic method with type inference!)
+	// Map (Go 1.27 generic method with type inference)
 	strs := nums.Map(func(n int) string { return strconv.Itoa(n * 10) })
 	if !strs.Equal(sets.Of("10", "20", "30", "40")) {
 		t.Fatalf("Map = %v", strs)
 	}
-	if !nilSet.Map(strconv.Itoa).IsEmpty() || !nums.Map[string](nil).IsEmpty() {
-		t.Fatalf("Map nil edge cases failed")
+	if !zero.Map(strconv.Itoa).IsEmpty() || !nums.Map[string](nil).IsEmpty() {
+		t.Fatalf("Map empty/nil edge cases failed")
 	}
 
 	// FilterMap
@@ -155,8 +121,8 @@ func TestGenericMethods(t *testing.T) {
 	if !parsed.Equal(sets.Of(1, 3)) {
 		t.Fatalf("FilterMap = %v", parsed)
 	}
-	if !nilSet.FilterMap(func(n int) (string, bool) { return "", true }).IsEmpty() {
-		t.Fatalf("nilSet.FilterMap should be empty")
+	if !zero.FilterMap(func(n int) (string, bool) { return "", true }).IsEmpty() {
+		t.Fatalf("zero.FilterMap should be empty")
 	}
 
 	// FlatMap
@@ -170,26 +136,16 @@ func TestGenericMethods(t *testing.T) {
 	if !tokens.Equal(sets.Of("go", "sets", "generic", "methods")) {
 		t.Fatalf("FlatMap = %v", tokens)
 	}
-	if !nilSet.FlatMap(func(int) iter.Seq[string] { return nil }).IsEmpty() {
-		t.Fatalf("nilSet.FlatMap should be empty")
+	if !zero.FlatMap(func(int) iter.Seq[string] { return nil }).IsEmpty() {
+		t.Fatalf("zero.FlatMap should be empty")
 	}
 
-	// Reduce
-	sum := nums.Reduce(0, func(acc, elem int) int { return acc + elem })
-	if sum != 10 {
-		t.Fatalf("Reduce sum = %d, want 10", sum)
-	}
-	if got := nilSet.Reduce(42, func(acc, elem int) int { return acc + elem }); got != 42 {
-		t.Fatalf("nilSet.Reduce = %d, want 42", got)
-	}
-
-	// Chaining regular + generic methods!
-	totalEvenLen := sets.Of("a", "bb", "ccc", "dddd").
+	// Chaining regular + generic methods
+	filtered := sets.Of("a", "bb", "ccc", "dddd").
 		Filter(func(s string) bool { return len(s)%2 == 0 }).
-		Map(func(s string) int { return len(s) }).
-		Reduce(0, func(acc, n int) int { return acc + n })
-	if totalEvenLen != 6 {
-		t.Fatalf("chained totalEvenLen = %d, want 6", totalEvenLen)
+		Map(func(s string) int { return len(s) })
+	if !filtered.Equal(sets.Of(2, 4)) {
+		t.Fatalf("chained Filter+Map = %v, want Set{2, 4}", filtered)
 	}
 
 	// GroupBy
@@ -200,45 +156,14 @@ func TestGenericMethods(t *testing.T) {
 		!groups['c'].Equal(sets.Of("cat")) {
 		t.Fatalf("GroupBy = %v", groups)
 	}
-	if g := nilSet.GroupBy(func(n int) int { return n }); len(g) != 0 {
-		t.Fatalf("nilSet.GroupBy should be empty")
-	}
-
-	// Associate
-	lengths := sets.Of("go", "sets").Associate(func(s string) int { return len(s) })
-	if len(lengths) != 2 || lengths["go"] != 2 || lengths["sets"] != 4 {
-		t.Fatalf("Associate = %v", lengths)
-	}
-	if a := nilSet.Associate(func(n int) int { return n }); len(a) != 0 {
-		t.Fatalf("nilSet.Associate should be empty")
-	}
-
-	// Product
-	prod := sets.Product(sets.Of(1, 2), sets.Of("a", "b"))
-	wantProd := sets.Of(
-		sets.Pair[int, string]{First: 1, Second: "a"},
-		sets.Pair[int, string]{First: 1, Second: "b"},
-		sets.Pair[int, string]{First: 2, Second: "a"},
-		sets.Pair[int, string]{First: 2, Second: "b"},
-	)
-	if !prod.Equal(wantProd) {
-		t.Fatalf("Product = %v, want %v", prod, wantProd)
-	}
-	if !sets.Product(nums, sets.New[string]()).IsEmpty() || !sets.Product(nilSet, sets.Of("a")).IsEmpty() {
-		t.Fatalf("Product with empty/nil set should be empty")
+	if g := zero.GroupBy(func(n int) int { return n }); len(g) != 0 {
+		t.Fatalf("zero.GroupBy should be empty")
 	}
 }
 
 func TestOrderedHelpers(t *testing.T) {
 	s := sets.Of(40, 10, 30, 20)
-	var nilSet *sets.Set[int]
-
-	if got := sets.Sorted(s); !slices.Equal(got, []int{10, 20, 30, 40}) {
-		t.Fatalf("Sorted = %v", got)
-	}
-	if got := sets.Sorted(nilSet); len(got) != 0 {
-		t.Fatalf("Sorted(nil) = %v", got)
-	}
+	var zero sets.Set[int]
 
 	if v, ok := sets.Min(s); !ok || v != 10 {
 		t.Fatalf("Min = (%d, %v), want (10, true)", v, ok)
@@ -246,11 +171,11 @@ func TestOrderedHelpers(t *testing.T) {
 	if v, ok := sets.Max(s); !ok || v != 40 {
 		t.Fatalf("Max = (%d, %v), want (40, true)", v, ok)
 	}
-	if _, ok := sets.Min(nilSet); ok {
-		t.Fatalf("Min(nil) should be false")
+	if _, ok := sets.Min(zero); ok {
+		t.Fatalf("Min(zero) should be false")
 	}
-	if _, ok := sets.Max(nilSet); ok {
-		t.Fatalf("Max(nil) should be false")
+	if _, ok := sets.Max(zero); ok {
+		t.Fatalf("Max(zero) should be false")
 	}
 }
 
@@ -263,7 +188,7 @@ func TestJSON(t *testing.T) {
 		}
 
 		decoded := sets.Of("stale-element")
-		if err := json.Unmarshal(data, decoded); err != nil {
+		if err := json.Unmarshal(data, &decoded); err != nil {
 			t.Fatalf("Unmarshal failed: %v", err)
 		}
 		if !decoded.Equal(orig) {
@@ -287,13 +212,13 @@ func TestJSON(t *testing.T) {
 			t.Fatalf("Unmarshal failed: %v", err)
 		}
 		if !s.Equal(sets.Of(1, 2, 3)) {
-			t.Fatalf("decoded = %v", &s)
+			t.Fatalf("decoded = %v", s)
 		}
 	})
 
 	t.Run("null clears set", func(t *testing.T) {
 		s := sets.Of(1, 2)
-		if err := json.Unmarshal([]byte(` null `), s); err != nil {
+		if err := json.Unmarshal([]byte(` null `), &s); err != nil {
 			t.Fatalf("Unmarshal null failed: %v", err)
 		}
 		if !s.IsEmpty() {
@@ -303,7 +228,7 @@ func TestJSON(t *testing.T) {
 
 	t.Run("invalid JSON returns error", func(t *testing.T) {
 		s := sets.Of(1, 2)
-		if err := json.Unmarshal([]byte(`{"not":"an-array"}`), s); err == nil {
+		if err := json.Unmarshal([]byte(`{"not":"an-array"}`), &s); err == nil {
 			t.Fatalf("expected error for object JSON")
 		}
 		// Existing contents remain untouched on error.
@@ -312,11 +237,12 @@ func TestJSON(t *testing.T) {
 		}
 	})
 
-	t.Run("struct field round trip", func(t *testing.T) {
+	t.Run("pointer struct field round trip", func(t *testing.T) {
 		type payload struct {
 			Tags *sets.Set[string] `json:"tags"`
 		}
-		in := payload{Tags: sets.Of("v1", "beta")}
+		tags := sets.Of("v1", "beta")
+		in := payload{Tags: &tags}
 		raw, err := json.Marshal(in)
 		if err != nil {
 			t.Fatalf("Marshal struct failed: %v", err)
@@ -325,12 +251,12 @@ func TestJSON(t *testing.T) {
 		if err := json.Unmarshal(raw, &out); err != nil {
 			t.Fatalf("Unmarshal struct failed: %v", err)
 		}
-		if !out.Tags.Equal(in.Tags) {
+		if !out.Tags.Equal(*in.Tags) {
 			t.Fatalf("struct tags = %v, want %v", out.Tags, in.Tags)
 		}
 	})
 
-	t.Run("nil set marshals as null", func(t *testing.T) {
+	t.Run("nil pointer marshals as null", func(t *testing.T) {
 		var nilSet *sets.Set[int]
 		data, err := json.Marshal(nilSet)
 		if err != nil {
@@ -365,8 +291,8 @@ func TestJSON(t *testing.T) {
 		if err := json.Unmarshal(raw, &out); err != nil {
 			t.Fatalf("Unmarshal value struct failed: %v", err)
 		}
-		if !out.Tags.Equal(&in.Tags) {
-			t.Fatalf("value struct tags = %v, want %v", &out.Tags, &in.Tags)
+		if !out.Tags.Equal(in.Tags) {
+			t.Fatalf("value struct tags = %v, want %v", out.Tags, in.Tags)
 		}
 	})
 }

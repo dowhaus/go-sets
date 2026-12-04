@@ -10,92 +10,49 @@ import (
 
 // Set is a mutable, unordered collection of unique comparable elements.
 //
-// Construct sets with [New], [Of], or [FromSeq]. A zero-value Set (non-nil
-// pointer to Set[T]) is also ready for use. Read-only methods treat a nil *Set
-// as an empty set; mutating methods that insert elements panic on a nil *Set,
-// matching Go's nil-map semantics.
+// Construct sets with [New], [Make], [Of], or [Collect]. A zero-value Set is
+// ready for both reads and writes without explicit initialization. Like Go's
+// built-in map, Set is a reference handle to its underlying storage: copying a
+// populated Set shares storage, while copying an uninitialized zero-value Set
+// before its first write yields independent empty sets. Use [Set.Clone] for an
+// independent copy.
 //
 // Set is not safe for concurrent use without external synchronization.
 type Set[T comparable] struct {
 	items map[T]struct{}
 }
 
-type config[T comparable] struct {
-	capacity int
-	elements []T
-	seqs     []iter.Seq[T]
-}
-
-// Option configures a [Set] constructed with [New].
-type Option[T comparable] func(*config[T])
-
-// WithCapacity pre-allocates storage for at least n elements.
-// Non-positive values are ignored.
-func WithCapacity[T comparable](n int) Option[T] {
-	return func(c *config[T]) {
-		if n > c.capacity {
-			c.capacity = n
-		}
+// New constructs a new empty [Set].
+func New[T comparable]() Set[T] {
+	return Set[T]{
+		items: make(map[T]struct{}),
 	}
 }
 
-// WithElements populates the new set with the provided elements.
-func WithElements[T comparable](elems ...T) Option[T] {
-	return func(c *config[T]) {
-		c.elements = append(c.elements, elems...)
+// Make constructs a new empty [Set] pre-allocated for at least capacity elements.
+// Non-positive values are treated as 0.
+func Make[T comparable](capacity int) Set[T] {
+	if capacity < 0 {
+		capacity = 0
 	}
-}
-
-// WithSeq populates the new set with all elements yielded by seq.
-func WithSeq[T comparable](seq iter.Seq[T]) Option[T] {
-	return func(c *config[T]) {
-		if seq != nil {
-			c.seqs = append(c.seqs, seq)
-		}
-	}
-}
-
-// New constructs a new [Set] configured by opts.
-func New[T comparable](opts ...Option[T]) *Set[T] {
-	var cfg config[T]
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
-
-	capacity := max(cfg.capacity, len(cfg.elements))
-	s := &Set[T]{
+	return Set[T]{
 		items: make(map[T]struct{}, capacity),
 	}
-	for _, elem := range cfg.elements {
-		s.items[elem] = struct{}{}
-	}
-	for _, seq := range cfg.seqs {
-		for elem := range seq {
-			s.items[elem] = struct{}{}
-		}
-	}
-	return s
 }
 
 // Of constructs a new [Set] containing elems.
-func Of[T comparable](elems ...T) *Set[T] {
-	s := &Set[T]{
-		items: make(map[T]struct{}, len(elems)),
-	}
+func Of[T comparable](elems ...T) Set[T] {
+	s := Make[T](len(elems))
 	for _, elem := range elems {
 		s.items[elem] = struct{}{}
 	}
 	return s
 }
 
-// FromSeq constructs a new [Set] containing all elements yielded by seq.
+// Collect constructs a new [Set] containing all elements yielded by seq.
 // If seq is nil, an empty set is returned.
-func FromSeq[T comparable](seq iter.Seq[T]) *Set[T] {
-	s := &Set[T]{
-		items: make(map[T]struct{}),
-	}
+func Collect[T comparable](seq iter.Seq[T]) Set[T] {
+	s := New[T]()
 	if seq == nil {
 		return s
 	}
@@ -143,21 +100,18 @@ func (s *Set[T]) Remove(elems ...T) int {
 }
 
 // Contains reports whether elem is a member of s.
-func (s *Set[T]) Contains(elem T) bool {
-	if s == nil || len(s.items) == 0 {
-		return false
-	}
+func (s Set[T]) Contains(elem T) bool {
 	_, ok := s.items[elem]
 	return ok
 }
 
 // ContainsAll reports whether every element in elems is a member of s.
 // It returns true when elems is empty.
-func (s *Set[T]) ContainsAll(elems ...T) bool {
+func (s Set[T]) ContainsAll(elems ...T) bool {
 	if len(elems) == 0 {
 		return true
 	}
-	if s == nil || len(s.items) == 0 {
+	if len(s.items) == 0 {
 		return false
 	}
 	for _, elem := range elems {
@@ -170,8 +124,8 @@ func (s *Set[T]) ContainsAll(elems ...T) bool {
 
 // ContainsAny reports whether at least one element in elems is a member of s.
 // It returns false when elems is empty.
-func (s *Set[T]) ContainsAny(elems ...T) bool {
-	if s == nil || len(s.items) == 0 || len(elems) == 0 {
+func (s Set[T]) ContainsAny(elems ...T) bool {
+	if len(s.items) == 0 || len(elems) == 0 {
 		return false
 	}
 	for _, elem := range elems {
@@ -183,16 +137,13 @@ func (s *Set[T]) ContainsAny(elems ...T) bool {
 }
 
 // Len returns the number of elements in s.
-func (s *Set[T]) Len() int {
-	if s == nil {
-		return 0
-	}
+func (s Set[T]) Len() int {
 	return len(s.items)
 }
 
 // IsEmpty reports whether s contains no elements.
-func (s *Set[T]) IsEmpty() bool {
-	return s.Len() == 0
+func (s Set[T]) IsEmpty() bool {
+	return len(s.items) == 0
 }
 
 // Clear removes all elements from s while retaining allocated capacity.
@@ -218,18 +169,18 @@ func (s *Set[T]) Pop() (T, bool) {
 }
 
 // Clone returns a shallow copy of s.
-func (s *Set[T]) Clone() *Set[T] {
-	if s == nil || len(s.items) == 0 {
+func (s Set[T]) Clone() Set[T] {
+	if len(s.items) == 0 {
 		return New[T]()
 	}
-	return &Set[T]{
+	return Set[T]{
 		items: maps.Clone(s.items),
 	}
 }
 
-// Slice returns a new slice containing all elements of s in arbitrary order.
-func (s *Set[T]) Slice() []T {
-	if s == nil || len(s.items) == 0 {
+// Slice returns a new non-nil slice containing all elements of s in arbitrary order.
+func (s Set[T]) Slice() []T {
+	if len(s.items) == 0 {
 		return []T{}
 	}
 	out := make([]T, 0, len(s.items))
@@ -240,15 +191,9 @@ func (s *Set[T]) Slice() []T {
 }
 
 // Equal reports whether s and other contain the exact same elements.
-func (s *Set[T]) Equal(other *Set[T]) bool {
-	if s == other {
-		return true
-	}
-	if s.Len() != other.Len() {
+func (s Set[T]) Equal(other Set[T]) bool {
+	if len(s.items) != len(other.items) {
 		return false
-	}
-	if s.Len() == 0 {
-		return true
 	}
 	for elem := range s.items {
 		if _, ok := other.items[elem]; !ok {
@@ -260,8 +205,8 @@ func (s *Set[T]) Equal(other *Set[T]) bool {
 
 // String returns a deterministic human-readable representation of s,
 // with formatted elements sorted lexicographically.
-func (s *Set[T]) String() string {
-	if s.IsEmpty() {
+func (s Set[T]) String() string {
+	if len(s.items) == 0 {
 		return "Set{}"
 	}
 	parts := make([]string, 0, len(s.items))

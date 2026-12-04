@@ -8,21 +8,24 @@ import (
 )
 
 func TestConstructors(t *testing.T) {
-	t.Run("New with options", func(t *testing.T) {
-		s := sets.New[int](
-			nil,
-			sets.WithCapacity[int](-5),
-			sets.WithCapacity[int](10),
-			sets.WithCapacity[int](2),
-			sets.WithElements(1, 2, 2, 3),
-			sets.WithSeq[int](nil),
-			sets.WithSeq(slices.Values([]int{3, 4, 5})),
-		)
-		if got, want := s.Len(), 5; got != want {
+	t.Run("New and Make", func(t *testing.T) {
+		empty := sets.New[int]()
+		if !empty.IsEmpty() || empty.Len() != 0 {
+			t.Fatalf("New() should be empty")
+		}
+
+		s := sets.Make[int](-5)
+		if !s.IsEmpty() {
+			t.Fatalf("Make(-5) should be empty")
+		}
+
+		pre := sets.Make[int](10)
+		pre.Add(1, 2, 3)
+		if got, want := pre.Len(), 3; got != want {
 			t.Fatalf("Len() = %d, want %d", got, want)
 		}
-		if !s.ContainsAll(1, 2, 3, 4, 5) {
-			t.Fatalf("expected set to contain 1..5, got %v", s)
+		if !pre.ContainsAll(1, 2, 3) {
+			t.Fatalf("expected set to contain 1..3, got %v", pre)
 		}
 	})
 
@@ -33,13 +36,13 @@ func TestConstructors(t *testing.T) {
 		}
 	})
 
-	t.Run("FromSeq", func(t *testing.T) {
-		empty := sets.FromSeq[int](nil)
+	t.Run("Collect", func(t *testing.T) {
+		empty := sets.Collect[int](nil)
 		if !empty.IsEmpty() {
 			t.Fatalf("expected empty set from nil seq, got %v", empty)
 		}
 
-		s := sets.FromSeq(slices.Values([]int{10, 20, 10, 30}))
+		s := sets.Collect(slices.Values([]int{10, 20, 10, 30}))
 		if !s.Equal(sets.Of(10, 20, 30)) {
 			t.Fatalf("unexpected set from seq: %v", s)
 		}
@@ -50,11 +53,14 @@ func TestConstructors(t *testing.T) {
 		if !s.IsEmpty() || s.Len() != 0 {
 			t.Fatalf("zero Set should be empty")
 		}
+		if s.Contains("x") || s.ContainsAll("x") || !s.ContainsAll() || s.ContainsAny("x") {
+			t.Fatalf("unexpected Contains behavior on zero Set")
+		}
 		if added := s.Add("x", "y", "x"); added != 2 {
 			t.Fatalf("Add returned %d, want 2", added)
 		}
 		if !s.ContainsAll("x", "y") {
-			t.Fatalf("zero Set missing added elements: %v", &s)
+			t.Fatalf("zero Set missing added elements: %v", s)
 		}
 	})
 }
@@ -151,32 +157,27 @@ func TestCloneSliceEqualString(t *testing.T) {
 	}
 }
 
-func TestNilSetBehavior(t *testing.T) {
-	var nilSet *sets.Set[int]
+func TestNilPointerAndZeroValueBehavior(t *testing.T) {
+	var nilPtr *sets.Set[int]
+	if nilPtr.Remove(1) != 0 {
+		t.Fatalf("Remove on nil pointer should return 0")
+	}
+	nilPtr.Clear()
+	if _, ok := nilPtr.Pop(); ok {
+		t.Fatalf("Pop on nil pointer should return false")
+	}
 
-	if nilSet.Len() != 0 || !nilSet.IsEmpty() {
-		t.Fatalf("nil set should be empty")
+	var zero sets.Set[int]
+	if clone := zero.Clone(); !clone.IsEmpty() {
+		t.Fatalf("Clone of zero set should be empty")
 	}
-	if nilSet.Contains(1) || nilSet.ContainsAll(1) || !nilSet.ContainsAll() || nilSet.ContainsAny(1) {
-		t.Fatalf("unexpected Contains behavior on nil set")
+	if sl := zero.Slice(); sl == nil || len(sl) != 0 {
+		t.Fatalf("Slice of zero set should return non-nil empty slice")
 	}
-	if nilSet.Remove(1) != 0 {
-		t.Fatalf("Remove on nil set should return 0")
+	if !zero.Equal(sets.New[int]()) || !sets.New[int]().Equal(zero) {
+		t.Fatalf("zero set should equal empty set")
 	}
-	nilSet.Clear()
-	if _, ok := nilSet.Pop(); ok {
-		t.Fatalf("Pop on nil set should return false")
-	}
-	if clone := nilSet.Clone(); clone == nil || !clone.IsEmpty() {
-		t.Fatalf("Clone of nil set should return non-nil empty set")
-	}
-	if sl := nilSet.Slice(); sl == nil || len(sl) != 0 {
-		t.Fatalf("Slice of nil set should return non-nil empty slice")
-	}
-	if !nilSet.Equal(sets.New[int]()) || !sets.New[int]().Equal(nilSet) {
-		t.Fatalf("nil set should equal empty set")
-	}
-	if nilSet.String() != "Set{}" {
-		t.Fatalf("nil String() = %q, want Set{}", nilSet.String())
+	if zero.String() != "Set{}" {
+		t.Fatalf("zero String() = %q, want Set{}", zero.String())
 	}
 }
