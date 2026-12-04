@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/dowhaus/sets/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* switch to value Set semantics and streamline stdlib-aligned API ([#9](https://github.com/dowhaus/sets/issues/9))
+
+### Features
+
+* switch to value Set semantics and streamline stdlib-aligned API ([#9](https://github.com/dowhaus/sets/issues/9)) ([e135937](https://github.com/dowhaus/sets/commit/e135937f708655420e75fe9d847ece0cb505e39b))
+
 ## 0.1.0 (2026-12-03)
 
 
