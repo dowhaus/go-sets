@@ -42,7 +42,7 @@ func ExampleSet_FilterMap() {
 		n, err := strconv.Atoi(s)
 		return n, err == nil
 	})
-	fmt.Println(sets.Sorted(parsed))
+	fmt.Println(slices.Sorted(parsed.All()))
 	// Output:
 	// [10 20 30]
 }
@@ -57,24 +57,8 @@ func ExampleSet_FlatMap() {
 	// Set{go, library, sets}
 }
 
-func ExampleSet_Reduce() {
-	total := sets.Of(1, 2, 3, 4).Reduce(0, func(acc, n int) int {
-		return acc + n
-	})
-	fmt.Println(total)
-	// Output:
-	// 10
-}
-
-func ExampleProduct() {
-	prod := sets.Product(sets.Of(1, 2), sets.Of("a", "b"))
-	fmt.Println(prod)
-	// Output:
-	// Set{{1 a}, {1 b}, {2 a}, {2 b}}
-}
-
 func BenchmarkAdd(b *testing.B) {
-	s := sets.New[int](sets.WithCapacity[int](b.N))
+	s := sets.Make[int](b.N)
 	b.ResetTimer()
 	for i := range b.N {
 		s.Add(i)
@@ -82,8 +66,8 @@ func BenchmarkAdd(b *testing.B) {
 }
 
 func BenchmarkUnion(b *testing.B) {
-	a := sets.New[int](sets.WithCapacity[int](1000))
-	c := sets.New[int](sets.WithCapacity[int](1000))
+	a := sets.Make[int](1000)
+	c := sets.Make[int](1000)
 	for i := range 1000 {
 		a.Add(i)
 		c.Add(i + 500)
@@ -94,8 +78,8 @@ func BenchmarkUnion(b *testing.B) {
 }
 
 func BenchmarkIntersection(b *testing.B) {
-	a := sets.New[int](sets.WithCapacity[int](1000))
-	c := sets.New[int](sets.WithCapacity[int](1000))
+	a := sets.Make[int](1000)
+	c := sets.Make[int](1000)
 	for i := range 1000 {
 		a.Add(i)
 		c.Add(i + 500)
@@ -106,7 +90,7 @@ func BenchmarkIntersection(b *testing.B) {
 }
 
 func BenchmarkMap(b *testing.B) {
-	s := sets.New[int](sets.WithCapacity[int](1000))
+	s := sets.Make[int](1000)
 	for i := range 1000 {
 		s.Add(i)
 	}

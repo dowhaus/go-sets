@@ -2,11 +2,11 @@ package sets
 
 // IsSubset reports whether every element of s is also in other.
 // An empty set is a subset of every set.
-func (s *Set[T]) IsSubset(other *Set[T]) bool {
-	if s.IsEmpty() || s == other {
+func (s Set[T]) IsSubset(other Set[T]) bool {
+	if len(s.items) == 0 {
 		return true
 	}
-	if s.Len() > other.Len() {
+	if len(s.items) > len(other.items) {
 		return false
 	}
 	for elem := range s.items {
@@ -18,58 +18,43 @@ func (s *Set[T]) IsSubset(other *Set[T]) bool {
 }
 
 // IsSuperset reports whether s contains every element of other.
-func (s *Set[T]) IsSuperset(other *Set[T]) bool {
+func (s Set[T]) IsSuperset(other Set[T]) bool {
 	return other.IsSubset(s)
 }
 
-// IsProperSubset reports whether s is a subset of other and strictly smaller.
-func (s *Set[T]) IsProperSubset(other *Set[T]) bool {
-	return s.Len() < other.Len() && s.IsSubset(other)
-}
-
-// IsProperSuperset reports whether s is a superset of other and strictly larger.
-func (s *Set[T]) IsProperSuperset(other *Set[T]) bool {
-	return other.IsProperSubset(s)
-}
-
-// IsDisjoint reports whether s and other share no elements.
-func (s *Set[T]) IsDisjoint(other *Set[T]) bool {
-	if s.IsEmpty() || other.IsEmpty() {
-		return true
-	}
-	if s == other {
+// Intersects reports whether s and other share at least one element.
+func (s Set[T]) Intersects(other Set[T]) bool {
+	if len(s.items) == 0 || len(other.items) == 0 {
 		return false
 	}
 	small, large := s, other
-	if small.Len() > large.Len() {
+	if len(small.items) > len(large.items) {
 		small, large = large, small
 	}
 	for elem := range small.items {
 		if _, ok := large.items[elem]; ok {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
+}
+
+// IsDisjoint reports whether s and other share no elements.
+func (s Set[T]) IsDisjoint(other Set[T]) bool {
+	return !s.Intersects(other)
 }
 
 // Union returns a new set containing all elements in s or any of others.
-func (s *Set[T]) Union(others ...*Set[T]) *Set[T] {
-	capHint := s.Len()
+func (s Set[T]) Union(others ...Set[T]) Set[T] {
+	capHint := len(s.items)
 	for _, other := range others {
-		capHint += other.Len()
+		capHint += len(other.items)
 	}
-	out := &Set[T]{
-		items: make(map[T]struct{}, capHint),
-	}
-	if s != nil {
-		for elem := range s.items {
-			out.items[elem] = struct{}{}
-		}
+	out := Make[T](capHint)
+	for elem := range s.items {
+		out.items[elem] = struct{}{}
 	}
 	for _, other := range others {
-		if other == nil {
-			continue
-		}
 		for elem := range other.items {
 			out.items[elem] = struct{}{}
 		}
@@ -78,8 +63,8 @@ func (s *Set[T]) Union(others ...*Set[T]) *Set[T] {
 }
 
 // Intersection returns a new set containing elements present in s and every set in others.
-func (s *Set[T]) Intersection(others ...*Set[T]) *Set[T] {
-	if s.IsEmpty() {
+func (s Set[T]) Intersection(others ...Set[T]) Set[T] {
+	if len(s.items) == 0 {
 		return New[T]()
 	}
 	if len(others) == 0 {
@@ -89,26 +74,21 @@ func (s *Set[T]) Intersection(others ...*Set[T]) *Set[T] {
 	// Pick the smallest set to drive iteration for optimal runtime.
 	smallest := s
 	for _, other := range others {
-		if other.IsEmpty() {
+		if len(other.items) == 0 {
 			return New[T]()
 		}
-		if other.Len() < smallest.Len() {
+		if len(other.items) < len(smallest.items) {
 			smallest = other
 		}
 	}
 
-	out := &Set[T]{
-		items: make(map[T]struct{}, smallest.Len()),
-	}
+	out := Make[T](len(smallest.items))
 	for elem := range smallest.items {
-		if smallest != s && !s.Contains(elem) {
+		if !s.Contains(elem) {
 			continue
 		}
 		inAll := true
 		for _, other := range others {
-			if other == smallest {
-				continue
-			}
 			if !other.Contains(elem) {
 				inAll = false
 				break
@@ -122,22 +102,15 @@ func (s *Set[T]) Intersection(others ...*Set[T]) *Set[T] {
 }
 
 // Difference returns a new set containing elements in s that are not in any of others.
-func (s *Set[T]) Difference(others ...*Set[T]) *Set[T] {
-	if s.IsEmpty() {
+func (s Set[T]) Difference(others ...Set[T]) Set[T] {
+	if len(s.items) == 0 {
 		return New[T]()
 	}
 	if len(others) == 0 {
 		return s.Clone()
 	}
-	for _, other := range others {
-		if other == s {
-			return New[T]()
-		}
-	}
 
-	out := &Set[T]{
-		items: make(map[T]struct{}, s.Len()),
-	}
+	out := Make[T](len(s.items))
 	for elem := range s.items {
 		excluded := false
 		for _, other := range others {
@@ -155,20 +128,15 @@ func (s *Set[T]) Difference(others ...*Set[T]) *Set[T] {
 
 // SymmetricDifference returns a new set containing elements present in either
 // s or other, but not both.
-func (s *Set[T]) SymmetricDifference(other *Set[T]) *Set[T] {
-	if s == other {
-		return New[T]()
-	}
-	if s.IsEmpty() {
+func (s Set[T]) SymmetricDifference(other Set[T]) Set[T] {
+	if len(s.items) == 0 {
 		return other.Clone()
 	}
-	if other.IsEmpty() {
+	if len(other.items) == 0 {
 		return s.Clone()
 	}
 
-	out := &Set[T]{
-		items: make(map[T]struct{}, s.Len()+other.Len()),
-	}
+	out := Make[T](len(s.items) + len(other.items))
 	for elem := range s.items {
 		if !other.Contains(elem) {
 			out.items[elem] = struct{}{}
@@ -183,9 +151,9 @@ func (s *Set[T]) SymmetricDifference(other *Set[T]) *Set[T] {
 }
 
 // UnionInPlace adds all elements from others into s.
-func (s *Set[T]) UnionInPlace(others ...*Set[T]) {
+func (s *Set[T]) UnionInPlace(others ...Set[T]) {
 	for _, other := range others {
-		if other == nil || other == s || len(other.items) == 0 {
+		if len(other.items) == 0 {
 			continue
 		}
 		s.ensureInit()
@@ -196,21 +164,18 @@ func (s *Set[T]) UnionInPlace(others ...*Set[T]) {
 }
 
 // IntersectionInPlace retains only elements in s that are also present in every set in others.
-func (s *Set[T]) IntersectionInPlace(others ...*Set[T]) {
+func (s *Set[T]) IntersectionInPlace(others ...Set[T]) {
 	if s == nil || len(s.items) == 0 || len(others) == 0 {
 		return
 	}
 	for _, other := range others {
-		if other.IsEmpty() {
+		if len(other.items) == 0 {
 			clear(s.items)
 			return
 		}
 	}
 	for elem := range s.items {
 		for _, other := range others {
-			if other == s {
-				continue
-			}
 			if !other.Contains(elem) {
 				delete(s.items, elem)
 				break
@@ -220,19 +185,15 @@ func (s *Set[T]) IntersectionInPlace(others ...*Set[T]) {
 }
 
 // DifferenceInPlace removes all elements present in any of others from s.
-func (s *Set[T]) DifferenceInPlace(others ...*Set[T]) {
+func (s *Set[T]) DifferenceInPlace(others ...Set[T]) {
 	if s == nil || len(s.items) == 0 {
 		return
 	}
 	for _, other := range others {
-		if other.IsEmpty() {
+		if len(other.items) == 0 {
 			continue
 		}
-		if other == s {
-			clear(s.items)
-			return
-		}
-		if other.Len() <= len(s.items) {
+		if len(other.items) <= len(s.items) {
 			for elem := range other.items {
 				delete(s.items, elem)
 			}
@@ -251,12 +212,8 @@ func (s *Set[T]) DifferenceInPlace(others ...*Set[T]) {
 
 // SymmetricDifferenceInPlace updates s to contain elements present in either
 // s or other, but not both.
-func (s *Set[T]) SymmetricDifferenceInPlace(other *Set[T]) {
-	if other.IsEmpty() {
-		return
-	}
-	if other == s {
-		clear(s.items)
+func (s *Set[T]) SymmetricDifferenceInPlace(other Set[T]) {
+	if len(other.items) == 0 {
 		return
 	}
 	s.ensureInit()
